@@ -6,7 +6,7 @@ Vehicle rental platform for the UAE market. Rental companies manage their fleet,
 
 ![Home page](docs/images/rivaro-rent-0.webp)
 
-> **This is a showcase repository.** The full source code is private. What is published here is the rental pricing module with its tests, and a write-up of how the platform prevents double booking. I can walk through the full code in an interview.
+> **This is a showcase repository.** The full source code is private. What is published here is the rental pricing module in C#, the checkout and session part of the website in Next.js and TypeScript, their tests, and a write-up of how the platform prevents double booking. I can walk through the full code in an interview.
 >
 > `Veyra` is the internal name of the project in the code.
 
@@ -26,10 +26,11 @@ Vehicle rental platform for the UAE market. Rental companies manage their fleet,
 ```
 src/Veyra.Pricing/            the pricing rules, no database and no packages
 tests/Veyra.Pricing.Tests/    their unit tests (xUnit)
+web/                          Next.js, React and TypeScript: session, checkout, favorites
 docs/double-booking.md        how two customers cannot book the same vehicle
 ```
 
-The rules worth looking at:
+The pricing rules worth looking at:
 
 - **[RentalPriceCalculator](src/Veyra.Pricing/BL/Pricing/RentalPriceCalculator.cs)**: hourly, daily, weekly and monthly rates, seasons and weekends. An hourly rental never costs more than a full day.
 - **[BookingPolicies](src/Veyra.Pricing/BL/Pricing/BookingPolicies.cs)**: refund percentage on cancellation, and late return fees with a daily cap.
@@ -37,13 +38,25 @@ The rules worth looking at:
 
 The calculator is a pure function, so the company preview, the vehicle page and the booking itself all get the same price from the same code.
 
+On the website side:
+
+- **[Session route](web/src/app/bff/auth/[action]/route.ts)**: the refresh token stays in an HttpOnly cookie, so scripts in the page can never read it.
+- **[HTTP client](web/src/shared/api/http.ts)**: requests that fail together share one session refresh, and a booking or payment that is sent again carries the same idempotency key.
+- **[useCheckout](web/src/features/booking/hooks/useCheckout.ts)**: live price from the server with TanStack Query. If the price changed, the customer sees the new one before confirming.
+- **[useFavorites](web/src/features/favorites/hooks/useFavorites.ts)**: optimistic update that goes back if the request fails.
+- **[check-layers](web/scripts/check-layers.mjs)**: fails the check when a component calls the API directly instead of going through a hook.
+
 ## Run the tests
 
-Requires the .NET 10 SDK.
-
 ```
+# .NET 10 SDK
 dotnet test Veyra.Pricing.slnx
+
+# Node.js 22
+cd web && npm ci && npm run check && npm test
 ```
+
+The `web` folder is part of a larger site, so it is here to be read and tested, not to be started.
 
 Code comments and user messages are in Arabic, the main language of the product.
 
